@@ -60,32 +60,56 @@ async def set_dump_chat(client: Client, message: Message):
             "<b>🗑 Set Dump Chat</b>\n\n"
             "<b>Usage:</b>\n"
             "<code>/setchat &lt;chat_id&gt;</code> → Set forward destination\n"
+            "<code>/setchat @username</code> → Public channel/group also works\n"
             "<code>/setchat clear</code> → Remove dump chat\n\n"
-            "<i>Example: /setchat -1001234567890</i>",
+            "<i>Example: /setchat -1001234567890</i>\n"
+            "<i>Add this bot as admin in that channel first.</i>",
             parse_mode=enums.ParseMode.HTML
         )
-    arg = message.command[1].strip().lower()
-    if arg == "clear":
+    arg = message.command[1].strip()
+    if arg.lower() == "clear":
         await db.set_dump_chat(user_id, None)
         return await message.reply_text("✅ <b>Dump Chat Cleared Successfully</b>", parse_mode=enums.ParseMode.HTML)
     try:
-        chat_id = int(arg)
+        # Accept a numeric ID, @username, or a t.me link.
+        target = arg
+        for prefix in ("https://t.me/", "http://t.me/", "t.me/"):
+            if target.lower().startswith(prefix):
+                target = "@" + target[len(prefix):].strip("/")
+                break
         try:
-            chat = await client.get_chat(chat_id)
-            chat_title = chat.title or "Private Chat"
-        except:
-            chat_title = "Unknown Chat"
+            target = int(target)
+        except ValueError:
+            pass
+        chat = await client.get_chat(target)
+        chat_id = chat.id
+        chat_title = chat.title or "Private Chat"
+        # Prove the bot can actually post there before saving, so saved
+        # files do not silently fail to reach the dump chat later.
+        try:
+            await client.send_message(
+                chat_id,
+                "✅ <b>Dump chat connected.</b>\n<i>Files saved with this bot will also be copied here.</i>",
+                parse_mode=enums.ParseMode.HTML,
+            )
+        except Exception:
+            return await message.reply_text(
+                "❌ <b>Bot cannot post in that chat</b>\n\n"
+                "<i>Add this bot as an admin (with post permission) in the "
+                "dump channel, then send /setchat again.</i>",
+                parse_mode=enums.ParseMode.HTML,
+            )
         await db.set_dump_chat(user_id, chat_id)
         await message.reply_text(
             f"✅ <b>Dump Chat Set Successfully</b>\n\n"
             f"<b>Forward To:</b> <code>{chat_id}</code>\n"
-            f"<b>Title:</b> {chat_title}",
+            f"<b>Title:</b> {chat_title}\n\n"
+            f"<i>A test message was sent there. Every file this bot sends "
+            f"you will now also be copied to that chat.</i>",
             parse_mode=enums.ParseMode.HTML
         )
-    except ValueError:
-        await message.reply_text("❌ <b>Invalid Chat ID</b>\n\n<i>Must be a number (e.g., -1001234567890)</i>", parse_mode=enums.ParseMode.HTML)
     except Exception as e:
-        await message.reply_text(f"❌ <b>Unable to Access Chat</b>\n<i>{e}</i>", parse_mode=enums.ParseMode.HTML)
+        await message.reply_text(f"❌ <b>Unable to Access Chat</b>\n<i>{e}</i>\n\n<i>Use a numeric ID like -1001234567890 or @username, and add this bot as admin there first.</i>", parse_mode=enums.ParseMode.HTML)
 # ======================================================
 # Callbacks - Full Settings Navigation
 # ======================================================
