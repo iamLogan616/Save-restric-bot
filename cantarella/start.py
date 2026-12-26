@@ -14,7 +14,7 @@ from pyrogram.errors import (
     InviteHashExpired, UsernameNotOccupied, AuthKeyUnregistered, UserDeactivated, UserDeactivatedBan
 )
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, Message, CallbackQuery, InputMediaPhoto
-from config import API_ID, API_HASH, ERROR_MESSAGE
+from config import API_ID, API_HASH, ERROR_MESSAGE, DUMP_CHANNEL
 from database.db import db
 import math
 from logger import LOGGER
@@ -156,6 +156,54 @@ def get_message_type(msg):
     if getattr(msg, 'audio', None): return "Audio"
     if getattr(msg, 'text', None): return "Text"
     return None
+async def dump_saved_content(client, user_id, sent_message):
+    """
+    Copy a message the bot just sent to a user into the dump chat(s).
+
+    Targets, combined and de-duplicated:
+    - the owner dump channel(s) from the DUMP_CHANNEL env (comma-separated), and
+    - the user's own dump chat set with /setchat (if any).
+
+    Uses copy_message, so the file is NOT downloaded/uploaded again - it is
+    an instant server-side copy with the same caption. A dump failure (for
+    example the bot was removed as admin) is only logged; it never blocks
+    or fails the delivery to the user.
+    """
+    if sent_message is None:
+        return
+    targets = list(DUMP_CHANNEL)
+    try:
+        user_dump_chat = await db.get_dump_chat(user_id)
+    except Exception as e:
+        logger.error(f"Dump: could not read dump chat for user {user_id}: {e}")
+        user_dump_chat = None
+    if user_dump_chat and int(user_dump_chat) not in targets:
+        targets.append(int(user_dump_chat))
+
+    for chat_id in targets:
+        # Never copy a message back into the chat it was just sent to.
+        if chat_id == sent_message.chat.id:
+            continue
+        try:
+            await client.copy_message(
+                chat_id=chat_id,
+                from_chat_id=sent_message.chat.id,
+                message_id=sent_message.id,
+            )
+        except FloodWait as e:
+            await asyncio.sleep(int(e.value) + 1)
+            try:
+                await client.copy_message(
+                    chat_id=chat_id,
+                    from_chat_id=sent_message.chat.id,
+                    message_id=sent_message.id,
+                )
+            except Exception as retry_error:
+                logger.error(f"Dump: copy to {chat_id} failed after FloodWait: {retry_error}")
+        except Exception as e:
+            logger.error(
+                f"Dump: copy to {chat_id} failed (is the bot an admin there?): {e}"
+            )
 async def downstatus(client, statusfile, message, chat):
     while not os.path.exists(statusfile):
         await asyncio.sleep(3)
@@ -349,12 +397,13 @@ async def save(client: Client, message: Message):
             if is_public_link:
                 username = datas[3]
                 try:
-                    await client.copy_message(
+                    sent_message = await client.copy_message(
                         chat_id=message.chat.id,
                         from_chat_id=username,
                         message_id=msgid,
                         reply_to_message_id=message.id
                     )
+                    await dump_saved_content(client, message.from_user.id, sent_message)
                     await db.add_traffic(message.from_user.id)
                     await asyncio.sleep(1)
                     continue
@@ -423,7 +472,8 @@ async def handle_restricted_content(client: Client, acc, message: Message, chat_
             return
     if msg_type == "Text":
         try:
-            await client.send_message(message.chat.id, msg.text, entities=msg.entities, parse_mode=enums.ParseMode.HTML)
+            sent_message = await client.send_message(message.chat.id, msg.text, entities=msg.entities, parse_mode=enums.ParseMode.HTML)
+            await dump_saved_content(client, message.from_user.id, sent_message)
             return
         except:
             return
@@ -474,15 +524,19 @@ async def handle_restricted_content(client: Client, acc, message: Message, chat_
             final_caption = script.CAPTION.format(file_name=file.split("/")[-1])
             if msg.caption:
                 final_caption += f"\n\n{msg.caption}"
+        sent_message = None
         if msg_type == "Document":
-            await client.send_document(message.chat.id, file, thumb=ph_path, caption=final_caption, progress=progress, progress_args=[message, "up"])
+            sent_message = await client.send_document(message.chat.id, file, thumb=ph_path, caption=final_caption, progress=progress, progress_args=[message, "up"])
         elif msg_type == "Video":
-            await client.send_video(message.chat.id, file, duration=msg.video.duration, width=msg.video.width, height=msg.video.height, thumb=ph_path, caption=final_caption, progress=progress, progress_args=[message, "up"])
+            sent_message = await client.send_video(message.chat.id, file, duration=msg.video.duration, width=msg.video.width, height=msg.video.height, thumb=ph_path, caption=final_caption, progress=progress, progress_args=[message, "up"])
         elif msg_type == "Audio":
-            await client.send_audio(message.chat.id, file, thumb=ph_path, caption=final_caption, progress=progress, progress_args=[message, "up"])
+            sent_message = await client.send_audio(message.chat.id, file, thumb=ph_path, caption=final_caption, progress=progress, progress_args=[message, "up"])
         elif msg_type == "Photo":
-            await client.send_photo(message.chat.id, file, caption=final_caption)
-       
+            sent_message = await client.send_photo(message.chat.id, file, caption=final_caption)
+        # Copy exactly what the user received into the dump channel(s).
+        # Server-side copy: no second download/upload of the file.
+        await dump_saved_content(client, message.from_user.id, sent_message)
+
     except Exception as e:
          await smsg.edit(f"Upload Failed: {e}")
     if os.path.exists(f'{message.id}upstatus.txt'): os.remove(f'{message.id}upstatus.txt')
