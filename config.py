@@ -44,6 +44,24 @@ LOG_CHANNEL = int(os.environ.get("LOG_CHANNEL", "0"))
 
 
 # ==============================
+# Dump Channel Configuration
+# ==============================
+
+# Owner dump channel(s): every file/text the bot successfully sends to a
+# user is also copied to each of these chats. The bot must be an admin
+# (with post permission) in each dump channel.
+# One channel:      DUMP_CHANNEL=-1001234567890
+# Several channels: DUMP_CHANNEL=-1001234567890,-1009876543210
+# Leave it unset to disable the owner dump. This is separate from a
+# user's own dump chat set with /setchat, which keeps working as well.
+DUMP_CHANNEL = []
+for _part in os.environ.get("DUMP_CHANNEL", "-1005954934946").split(","):
+    _part = _part.strip()
+    if _part and int(_part) not in DUMP_CHANNEL:
+        DUMP_CHANNEL.append(int(_part))
+
+
+# ==============================
 # Error Handling
 # ==============================
 
