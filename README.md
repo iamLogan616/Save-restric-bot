@@ -41,6 +41,8 @@
 
 ### ⚙️ Customization
 
+- Dump channel — saved content is also copied to the owner dump channel(s) (`DUMP_CHANNEL`, comma-separated for several) and/or the user's own dump chat (`/setchat`)
+- Cache — repeat requests for the same link are served instantly from the dump channel copy (no login, download or upload). Needs `DUMP_CHANNEL` set; no extra setting. If a dump copy is deleted, the bot falls back to the normal route and re-caches it
 - Set custom captions (`/set_caption`)
 - Set custom thumbnails (`/set_thumb`)
 - Auto-delete or replace specific words
@@ -93,6 +95,7 @@
 | `DB_URI`        | MongoDB Connection String                  |
 | `DB_NAME`       | Database Name (default: `SaveRestricted2`) |
 | `LOG_CHANNEL`   | Channel ID for logging users and errors    |
+| `DUMP_CHANNEL`  | Owner dump channel ID(s), comma-separated (e.g. `-100111,-100222`) — every file/text the bot sends a user is also copied there (bot must be admin there), and repeat links are served from this copy via cache |
 | `ERROR_MESSAGE` | Send error messages to users               |
 | `KEEP_ALIVE`    | Use an uptime service like UptimeRobot     |
 
