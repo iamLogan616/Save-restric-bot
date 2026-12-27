@@ -24,7 +24,19 @@ API_HASH = os.environ.get("API_HASH", "")
 # ==============================
 
 # Add admin user IDs separated by commas in environment variables
-ADMINS = [int(admin) for admin in os.environ.get("ADMINS", "").split(",") if admin]
+ADMINS = [
+    int(admin)
+    for admin in os.environ.get("ADMINS", "").replace(" ", ",").split(",")
+    if admin.strip()
+]
+
+# Owner: the only user who can /addadmin and /deladmin (admins added
+# through the bot are stored in MongoDB and survive restarts).
+# Optional - if OWNER_ID is not set, the first ID in ADMINS is the owner,
+# so no new env variable is needed for the existing setup.
+OWNER_ID = int(os.environ.get("OWNER_ID", "0") or 0) or (ADMINS[0] if ADMINS else 0)
+if OWNER_ID and OWNER_ID not in ADMINS:
+    ADMINS.append(OWNER_ID)
 
 
 # ==============================
@@ -55,7 +67,7 @@ LOG_CHANNEL = int(os.environ.get("LOG_CHANNEL", "0"))
 # Leave it unset to disable the owner dump. This is separate from a
 # user's own dump chat set with /setchat, which keeps working as well.
 DUMP_CHANNEL = []
-for _part in os.environ.get("DUMP_CHANNEL", "-1005954934946").split(","):
+for _part in os.environ.get("DUMP_CHANNEL", "").split(","):
     _part = _part.strip()
     if _part and int(_part) not in DUMP_CHANNEL:
         DUMP_CHANNEL.append(int(_part))
