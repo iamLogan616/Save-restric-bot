@@ -1,4 +1,4 @@
-# 🚀 Save Restricted Content Bot (Advanced)
+# 🚀 Saves Restricted Content Bot (Advanced)
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?logo=python&style=for-the-badge">
