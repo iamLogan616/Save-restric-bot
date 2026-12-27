@@ -12,6 +12,11 @@ class Database:
         # Cache: source link (chat_id:message_id) -> dump channel copies.
         self.cache_col = self.db.cache
         self._cache_indexes_ready = False
+        # Admins added through the bot (/addadmin) and the feedback
+        # (live support) system. Env ADMINS/OWNER_ID stay in config.py.
+        self.admins_col = self.db.admins
+        self.feedback_map_col = self.db.feedback_map
+        self.feedback_settings_col = self.db.feedback_settings
     def new_user(self, id, name):
         return dict(
             id = id,
@@ -168,6 +173,67 @@ class Database:
         )
     async def delete_cache(self, source_key):
         await self.cache_col.delete_one({'source_key': source_key})
+    # Bot-added Admin Support (/addadmin, /deladmin, /admins)
+    async def is_db_admin(self, id):
+        try:
+            return bool(await self.admins_col.find_one({'_id': int(id)}))
+        except Exception as e:
+            logger.error(f"Error checking admin status for {id}: {e}")
+            return False
+    async def add_db_admin(self, id, added_by=None):
+        try:
+            await self.admins_col.update_one(
+                {'_id': int(id)},
+                {'$set': {'_id': int(id), 'added_by': added_by,
+                          'added_at': datetime.datetime.now()}},
+                upsert=True,
+            )
+            return True
+        except Exception as e:
+            logger.error(f"Error adding admin {id}: {e}")
+            return False
+    async def remove_db_admin(self, id):
+        try:
+            result = await self.admins_col.delete_one({'_id': int(id)})
+            return result.deleted_count > 0
+        except Exception as e:
+            logger.error(f"Error removing admin {id}: {e}")
+            return False
+    async def list_db_admins(self):
+        try:
+            docs = await self.admins_col.find().to_list(None)
+            return [doc['_id'] for doc in docs]
+        except Exception as e:
+            logger.error(f"Error listing admins: {e}")
+            return []
+    # Feedback (live support) Support
+    async def get_feedback_settings(self):
+        doc = await self.feedback_settings_col.find_one({'_id': 'config'})
+        return doc or {}
+    async def set_feedback_setting(self, key, value):
+        await self.feedback_settings_col.update_one(
+            {'_id': 'config'},
+            {'$set': {key: value, 'updated_at': datetime.datetime.now()}},
+            upsert=True,
+        )
+    async def save_feedback_map(self, admin_msg_id, admin_chat_id, user_id):
+        await self.feedback_map_col.update_one(
+            {'admin_msg_id': int(admin_msg_id),
+             'admin_chat_id': int(admin_chat_id)},
+            {'$set': {
+                'admin_msg_id': int(admin_msg_id),
+                'admin_chat_id': int(admin_chat_id),
+                'user_id': int(user_id),
+                'created_at': datetime.datetime.now(),
+            }},
+            upsert=True,
+        )
+    async def get_feedback_user(self, admin_msg_id, admin_chat_id):
+        doc = await self.feedback_map_col.find_one({
+            'admin_msg_id': int(admin_msg_id),
+            'admin_chat_id': int(admin_chat_id),
+        })
+        return doc['user_id'] if doc else None
     # Delete/Replace Words Support
     async def set_delete_words(self, id, words):
         await self.col.update_one({'id': int(id)}, {'$addToSet': {'delete_words': {'$each': words}}})
