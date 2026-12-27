@@ -1,4 +1,4 @@
-# 🚀 Saves Restricted Content Bot (Advanced)
+# 🚀 Save Restricted Content Bot (Advanced)
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?logo=python&style=for-the-badge">
@@ -42,6 +42,7 @@
 ### ⚙️ Customization
 
 - Dump channel — saved content is also copied to the owner dump channel(s) (`DUMP_CHANNEL`, comma-separated for several) and/or the user's own dump chat (`/setchat`)
+- Feedback / live support — users send a normal message, it is forwarded to the admin chat, and the admin replies by replying to the forwarded message (`/feedback on|off|set <chat_id>|status`, `/livegram_autodelete <seconds|off>`, `/livegram_rstrmsg on|off`). Save links, commands and `/login` steps (phone/OTP/password) are never forwarded. Default destination is the owner; no extra setting needed
 - Cache — repeat requests for the same link are served instantly from the dump channel copy (no login, download or upload). Needs `DUMP_CHANNEL` set; no extra setting. If a dump copy is deleted, the bot falls back to the normal route and re-caches it
 - Set custom captions (`/set_caption`)
 - Set custom thumbnails (`/set_thumb`)
@@ -56,6 +57,7 @@
 
 - Broadcast messages
 - Ban / Unban users
+- Add/remove admins through the bot (`/addadmin`, `/deladmin`, `/admins` — owner only, stored in MongoDB; added admins get every admin command)
 - Manage premium status
 
 ### 🧠 Persistent Storage
@@ -92,6 +94,7 @@
 | `API_ID`        | Telegram API ID                            |
 | `API_HASH`      | Telegram API Hash                          |
 | `ADMINS`        | Comma-separated Admin User IDs             |
+| `OWNER_ID`      | Optional. Only this user can `/addadmin` / `/deladmin`. If unset, the first ID in `ADMINS` is the owner |
 | `DB_URI`        | MongoDB Connection String                  |
 | `DB_NAME`       | Database Name (default: `SaveRestricted2`) |
 | `LOG_CHANNEL`   | Channel ID for logging users and errors    |
@@ -188,7 +191,9 @@ docker run -d --env-file .env save-restricted-bot
 - `/users`
 - `/premium_users`
 - `/set_dump`
-- `/dblink`
+- `/dblink` (owner only)
+- `/addadmin` / `/deladmin` / `/admins` (owner only)
+- `/feedback` / `/livegram_autodelete` / `/livegram_rstrmsg`
 
 </details>
 
