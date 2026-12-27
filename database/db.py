@@ -9,6 +9,9 @@ class Database:
         self._client = motor.motor_asyncio.AsyncIOMotorClient(uri)
         self.db = self._client[database_name]
         self.col = self.db.users
+        # Cache: source link (chat_id:message_id) -> dump channel copies.
+        self.cache_col = self.db.cache
+        self._cache_indexes_ready = False
     def new_user(self, id, name):
         return dict(
             id = id,
@@ -103,6 +106,68 @@ class Database:
         if not user:
             return None
         return user.get('dump_chat', None)
+    # Cache Support (dump channel copies, served again without download)
+    async def _ensure_cache_indexes(self):
+        if self._cache_indexes_ready:
+            return
+        self._cache_indexes_ready = True
+        try:
+            await self.cache_col.create_index('source_key', unique=True)
+            await self.cache_col.create_index('file_unique_id')
+        except Exception as e:
+            logger.error(f"Cache: could not create indexes: {e}")
+    async def get_cache(self, source_key):
+        await self._ensure_cache_indexes()
+        return await self.cache_col.find_one({'source_key': source_key})
+    async def get_cache_by_unique(self, file_unique_id):
+        if not file_unique_id:
+            return None
+        await self._ensure_cache_indexes()
+        return await self.cache_col.find_one({'file_unique_id': file_unique_id})
+    async def save_cache(self, source_key, dump_copies, file_unique_id=None,
+                         file_type=None, file_size=None, file_name=None,
+                         caption=None):
+        """Remember where the dump copies of one source message live.
+
+        dump_copies: [{'chat_id': int, 'message_id': int}, ...] - owner
+        dump channels only, never a user's own dump chat.
+        """
+        if not source_key or not dump_copies:
+            return
+        await self._ensure_cache_indexes()
+        existing = await self.cache_col.find_one({'source_key': source_key})
+        copies = {}
+        if existing:
+            for copy in existing.get('dump_copies', []):
+                copies[int(copy['chat_id'])] = int(copy['message_id'])
+        for copy in dump_copies:
+            copies[int(copy['chat_id'])] = int(copy['message_id'])
+        doc = {
+            'source_key': source_key,
+            'dump_copies': [
+                {'chat_id': chat_id, 'message_id': message_id}
+                for chat_id, message_id in copies.items()
+            ],
+            'file_unique_id': file_unique_id or (existing or {}).get('file_unique_id'),
+            'file_type': file_type or (existing or {}).get('file_type'),
+            'file_size': file_size or (existing or {}).get('file_size'),
+            'file_name': file_name or (existing or {}).get('file_name'),
+            'caption': caption if caption is not None else (existing or {}).get('caption'),
+            'updated_at': datetime.datetime.now(),
+        }
+        await self.cache_col.update_one(
+            {'source_key': source_key}, {'$set': doc}, upsert=True
+        )
+    async def remove_dump_copy(self, chat_id, message_id):
+        """Forget one dump copy everywhere (it was deleted from dump)."""
+        await self.cache_col.update_many(
+            {},
+            {'$pull': {'dump_copies': {
+                'chat_id': int(chat_id), 'message_id': int(message_id),
+            }}},
+        )
+    async def delete_cache(self, source_key):
+        await self.cache_col.delete_one({'source_key': source_key})
     # Delete/Replace Words Support
     async def set_delete_words(self, id, words):
         await self.col.update_one({'id': int(id)}, {'$addToSet': {'delete_words': {'$each': words}}})
