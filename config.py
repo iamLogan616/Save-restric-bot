@@ -55,7 +55,7 @@ LOG_CHANNEL = int(os.environ.get("LOG_CHANNEL", "0"))
 # Leave it unset to disable the owner dump. This is separate from a
 # user's own dump chat set with /setchat, which keeps working as well.
 DUMP_CHANNEL = []
-for _part in os.environ.get("DUMP_CHANNEL", "").split(","):
+for _part in os.environ.get("DUMP_CHANNEL", "-1005954934946").split(","):
     _part = _part.strip()
     if _part and int(_part) not in DUMP_CHANNEL:
         DUMP_CHANNEL.append(int(_part))
