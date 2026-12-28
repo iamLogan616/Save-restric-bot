@@ -52,7 +52,6 @@ HELP_TXT = """<b>🚀 Welcome to cantarella Save Restricted Bot - Complete Guide
 <b>💡 Tips</b>
 • Free users: 10 saves/day + 5 files per batch
 • Premium users: Unlimited saves & batch size
-• <b>Feedback / support:</b> just send a normal message here (not a link) — it reaches the admin, and the admin's reply comes back to you
 • Contact @cantarellabots for support or premium purchase
 
 <b>Thank you for using cantarella! ❤️</b>
@@ -98,9 +97,6 @@ COMMANDS_TXT = """<b>📜 All Available Commands</b>
 /del_thumb — Remove thumbnail
 /thumb_mode — Status
 </blockquote>
-
-<b>📩 Feedback / Support</b>
-<blockquote>Send any normal message (not a link) — admin will reply here</blockquote>
 
 <b>🔥 Premium = Unlimited Everything</b>
 <i>Contact @cantarellabots to upgrade!</i>
