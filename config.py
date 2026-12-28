@@ -24,19 +24,7 @@ API_HASH = os.environ.get("API_HASH", "")
 # ==============================
 
 # Add admin user IDs separated by commas in environment variables
-ADMINS = [
-    int(admin)
-    for admin in os.environ.get("ADMINS", "").replace(" ", ",").split(",")
-    if admin.strip()
-]
-
-# Owner: the only user who can /addadmin and /deladmin (admins added
-# through the bot are stored in MongoDB and survive restarts).
-# Optional - if OWNER_ID is not set, the first ID in ADMINS is the owner,
-# so no new env variable is needed for the existing setup.
-OWNER_ID = int(os.environ.get("OWNER_ID", "0") or 0) or (ADMINS[0] if ADMINS else 0)
-if OWNER_ID and OWNER_ID not in ADMINS:
-    ADMINS.append(OWNER_ID)
+ADMINS = [int(admin) for admin in os.environ.get("ADMINS", "").split(",") if admin]
 
 
 # ==============================
